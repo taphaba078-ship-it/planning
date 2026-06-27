@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Boutique SN — Suivi E-commerce</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#f8f9fa;--surface:#ffffff;--border:#e9ecef;
+      --text:#212529;--muted:#6c757d;--primary:#0d6efd;
+      --success:#198754;--danger:#dc3545;--warning:#fd7e14;
+      --success-bg:#d1e7dd;--danger-bg:#f8d7da;--warning-bg:#fff3cd;
+    }
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px;padding-bottom:80px}
+    .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
+    .topbar-title{font-size:17px;font-weight:600;color:var(--primary)}
+    .topbar-date{font-size:11px;color:var(--muted)}
+    .page{display:none;padding:16px}
+    .page.active{display:block}
+    .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+    .kpi{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px}
+    .kpi-label{font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:500;text-transform:uppercase;letter-spacing:.04em}
+    .kpi-value{font-size:20px;font-weight:700}
+    .kpi-value.green{color:var(--success)}
+    .kpi-value.red{color:var(--danger)}
+    .kpi-value.blue{color:var(--primary)}
+    .section-title{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:16px 0 8px}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px}
+    .card-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)}
+    .card-row:last-child{border-bottom:none;padding-bottom:0}
+    .card-row-label{font-size:13px;color:var(--muted)}
+    .card-row-value{font-size:13px;font-weight:600}
+    .product-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+    .prod-name{font-size:14px;font-weight:600;margin-bottom:2px}
+    .prod-price{font-size:12px;color:var(--muted)}
+    .prod-stock-num{font-size:24px;font-weight:700;text-align:right}
+    .prod-stock-label{font-size:11px;color:var(--muted);text-align:right}
+    .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;margin-top:6px}
+    .badge-ok{background:var(--success-bg);color:var(--success)}
+    .badge-warn{background:var(--warning-bg);color:var(--warning)}
+    .badge-danger{background:var(--danger-bg);color:var(--danger)}
+    .form-group{margin-bottom:12px}
+    .form-label{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:5px;display:block}
+    input,select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--surface);color:var(--text);outline:none}
+    input:focus,select:focus{border-color:var(--primary)}
+    .btn{width:100%;padding:13px;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:opacity .15s}
+    .btn:hover{opacity:.9}
+    .btn-primary{background:var(--primary);color:#fff}
+    .btn-success{background:var(--success);color:#fff}
+    .btn-sm{width:auto;padding:7px 14px;font-size:13px}
+    .tx-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+    .tx-row:last-child{border-bottom:none}
+    .tx-name{font-size:13px;font-weight:600}
+    .tx-meta{font-size:11px;color:var(--muted)}
+    .tx-amount{font-size:13px;font-weight:700}
+    .tx-amount.pos{color:var(--success)}
+    .tx-amount.neg{color:var(--danger)}
+    .alert-box{background:var(--warning-bg);border:1px solid #ffc107;border-radius:8px;padding:10px 14px;margin-bottom:10px;font-size:13px;color:#856404}
+    .empty{text-align:center;padding:28px;color:var(--muted);font-size:13px}
+    .loading{text-align:center;padding:20px;color:var(--muted);font-size:13px}
+    .nav{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--border);background:var(--surface);position:fixed;bottom:0;left:0;right:0;padding:6px 0 8px}
+    .nav-btn{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border:none;background:none;cursor:pointer;border-radius:8px;color:var(--muted);transition:color .15s}
+    .nav-btn.active{color:var(--primary)}
+    .nav-icon{font-size:20px;line-height:1}
+    .nav-label{font-size:10px;font-weight:500}
+    .chart-wrap{display:flex;align-items:flex-end;gap:5px;height:90px;margin-bottom:4px}
+    .bar-col{display:flex;flex-direction:column;align-items:center;flex:1}
+    .bar{border-radius:3px 3px 0 0;width:100%;min-height:3px;transition:height .3s}
+    .bar-lbl{font-size:9px;color:var(--muted);margin-top:3px}
+    .toast{position:fixed;top:70px;left:50%;transform:translateX(-50%);background:#212529;color:#fff;padding:10px 20px;border-radius:99px;font-size:13px;font-weight:500;z-index:999;opacity:0;transition:opacity .3s;pointer-events:none}
+    .toast.show{opacity:1}
+  </style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-title">🛒 Boutique SN</div>
+    <div class="topbar-date" id="top-date"></div>
+  </div>
+  <div id="sync-status" style="font-size:11px;color:var(--muted)">⏳ Chargement...</div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">CA Total</div><div class="kpi-value blue" id="kpi-ca">—</div></div>
+    <div class="kpi"><div class="kpi-label">Bénéfice Net</div><div class="kpi-value green" id="kpi-bn">—</div></div>
+    <div class="kpi"><div class="kpi-label">Marge</div><div class="kpi-value" id="kpi-marge">—</div></div>
+    <div class="kpi"><div class="kpi-label">Nb Ventes</div><div class="kpi-value" id="kpi-count">—</div></div>
+  </div>
+  <div class="section-title">Bénéfice mensuel</div>
+  <div class="card">
+    <div class="chart-wrap" id="chart-bars"></div>
+    <div style="display:flex;gap:5px" id="chart-labels"></div>
+  </div>
+  <div class="section-title">Par produit</div>
+  <div id="dash-products"></div>
+  <div class="section-title">Dépenses</div>
+  <div class="card" id="dash-deps"></div>
+</div>
+
+<!-- STOCK -->
+<div class="page" id="page-stock">
+  <div id="stock-alerts"></div>
+  <div class="section-title">Inventaire</div>
+  <div id="stock-list"></div>
+  <div class="section-title">Réapprovisionner</div>
+  <div class="card">
+    <div class="form-group"><label class="form-label">Produit</label><select id="stock-prod-sel"></select></div>
+    <div class="form-group"><label class="form-label">Quantité à ajouter</label><input type="number" id="stock-qty" placeholder="ex: 20" min="1"></div>
+    <div class="form-group"><label class="form-label">Nouveau prix achat (FCFA)</label><input type="number" id="stock-pa" placeholder="optionnel"></div>
+    <div class="form-group"><label class="form-label">Nouveau prix vente (FCFA)</label><input type="number" id="stock-pv" placeholder="optionnel"></div>
+    <button class="btn btn-primary" onclick="doReappro()">+ Réapprovisionner</button>
+  </div>
+</div>
+
+<!-- VENTES -->
+<div class="page" id="page-ventes">
+  <div class="section-title">Nouvelle vente</div>
+  <div class="card">
+    <div class="form-group"><label class="form-label">Produit</label><select id="vente-prod-sel"></select></div>
+    <div class="form-group"><label class="form-label">Quantité</label><input type="number" id="vente-qty" value="1" min="1"></div>
+    <div class="form-group"><label class="form-label">Prix de vente unitaire (FCFA)</label><input type="number" id="vente-prix" placeholder="ex: 7000"></div>
+    <div class="form-group"><label class="form-label">Frais pub (FCFA)</label><input type="number" id="vente-pub" placeholder="0"></div>
+    <div class="form-group"><label class="form-label">Frais livraison (FCFA)</label><input type="number" id="vente-liv" placeholder="0"></div>
+    <button class="btn btn-success" onclick="doAddVente()">✓ Enregistrer la vente</button>
+  </div>
+  <div class="section-title">Ventes récentes</div>
+  <div class="card" id="ventes-recent"></div>
+</div>
+
+<!-- DÉPENSES -->
+<div class="page" id="page-dep">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-label">Total Pub</div><div class="kpi-value red" id="dep-pub">—</div></div>
+    <div class="kpi"><div class="kpi-label">Total Livraison</div><div class="kpi-value red" id="dep-liv">—</div></div>
+  </div>
+  <div class="section-title">Ajouter une dépense</div>
+  <div class="card">
+    <div class="form-group"><label class="form-label">Catégorie</label>
+      <select id="dep-cat"><option>Publicité</option><option>Livraison</option><option>Stock</option><option>Autre</option></select>
+    </div>
+    <div class="form-group"><label class="form-label">Montant (FCFA)</label><input type="number" id="dep-montant" placeholder="ex: 5000"></div>
+    <div class="form-group"><label class="form-label">Description</label><input type="text" id="dep-desc" placeholder="ex: Facebook Ads"></div>
+    <button class="btn btn-primary" onclick="doAddDep()">+ Ajouter</button>
+  </div>
+  <div class="section-title">Historique dépenses</div>
+  <div class="card" id="dep-list"></div>
+</div>
+
+<!-- HISTORIQUE -->
+<div class="page" id="page-hist">
+  <div class="section-title">Toutes les transactions</div>
+  <div class="card" id="hist-list"></div>
+</div>
+
+<!-- NAV -->
+<div class="nav">
+  <button class="nav-btn active" onclick="showPage('dashboard',this)"><span class="nav-icon">📊</span><span class="nav-label">Dashboard</span></button>
+  <button class="nav-btn" onclick="showPage('stock',this)"><span class="nav-icon">📦</span><span class="nav-label">Stock</span></button>
+  <button class="nav-btn" onclick="showPage('ventes',this)"><span class="nav-icon">🛒</span><span class="nav-label">Vente</span></button>
+  <button class="nav-btn" onclick="showPage('dep',this)"><span class="nav-icon">💸</span><span class="nav-label">Dépenses</span></button>
+  <button class="nav-btn" onclick="showPage('hist',this)"><span class="nav-icon">📋</span><span class="nav-label">Historique</span></button>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://vcfdaltmuxaxvpnjisqo.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZjZmRhbHRtdXhheHZwbmppc3FvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYzMzY1NzQsImV4cCI6MjA5MTkxMjU3NH0.LOBUXWSGYEKnsXTLHNP7jtlTVZPO194erATPydLrLp0';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let produits = [], ventes = [], depenses = [];
+
+const fmt = n => Math.round(n||0).toLocaleString('fr-FR') + ' FCFA';
+const fmtN = n => Math.round(n||0).toLocaleString('fr-FR');
+
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 2500);
+}
+
+function showPage(name, btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  btn.classList.add('active');
+  render();
+}
+
+function populateSelects(){
+  ['stock-prod-sel','vente-prod-sel'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.innerHTML = produits.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  });
+}
+
+async function loadAll(){
+  document.getElementById('sync-status').textContent = '⏳ Sync...';
+  const [rP, rV, rD] = await Promise.all([
+    sb.from('produits').select('*').order('created_at'),
+    sb.from('ventes').select('*').order('created_at', {ascending:false}),
+    sb.from('depenses').select('*').order('created_at', {ascending:false}),
+  ]);
+  if(rP.data) produits = rP.data;
+  if(rV.data) ventes = rV.data;
+  if(rD.data) depenses = rD.data;
+  document.getElementById('sync-status').textContent = '✅ Synchronisé';
+  populateSelects();
+  render();
+}
+
+async function doReappro(){
+  const pid = document.getElementById('stock-prod-sel').value;
+  const qty = parseInt(document.getElementById('stock-qty').value)||0;
+  const pa  = parseInt(document.getElementById('stock-pa').value)||null;
+  const pv  = parseInt(document.getElementById('stock-pv').value)||null;
+  if(!qty){ toast('Entre une quantité'); return; }
+  const prod = produits.find(p=>p.id===pid);
+  const updates = { stock: (prod.stock||0) + qty };
+  if(pa) updates.prix_achat = pa;
+  if(pv) updates.prix_vente = pv;
+  const {error} = await sb.from('produits').update(updates).eq('id', pid);
+  if(error){ toast('Erreur: '+error.message); return; }
+  document.getElementById('stock-qty').value='';
+  document.getElementById('stock-pa').value='';
+  document.getElementById('stock-pv').value='';
+  toast('✅ Stock mis à jour !');
+  await loadAll();
+}
+
+async function doAddVente(){
+  const pid   = document.getElementById('vente-prod-sel').value;
+  const qty   = parseInt(document.getElementById('vente-qty').value)||1;
+  const prix  = parseInt(document.getElementById('vente-prix').value)||0;
+  const pub   = parseInt(document.getElementById('vente-pub').value)||0;
+  const liv   = parseInt(document.getElementById('vente-liv').value)||0;
+  if(!prix){ toast('Entre le prix de vente'); return; }
+  const prod = produits.find(p=>p.id===pid);
+  if((prod.stock||0) < qty){ toast('⚠️ Stock insuffisant !'); return; }
+  const ca = qty * prix;
+  const charges = (qty * prod.prix_achat) + pub + liv;
+  const bn = ca - charges;
+  const {error: eV} = await sb.from('ventes').insert({
+    produit_id: pid, produit_name: prod.name,
+    qty, prix_vente: prix, pub, livraison: liv,
+    ca, benefice_net: bn
+  });
+  if(eV){ toast('Erreur: '+eV.message); return; }
+  await sb.from('produits').update({stock: prod.stock - qty}).eq('id', pid);
+  document.getElementById('vente-qty').value='1';
+  document.getElementById('vente-prix').value='';
+  document.getElementById('vente-pub').value='';
+  document.getElementById('vente-liv').value='';
+  toast('✅ Vente enregistrée ! Bénéfice: '+fmt(bn));
+  await loadAll();
+}
+
+async function doAddDep(){
+  const cat   = document.getElementById('dep-cat').value;
+  const mont  = parseInt(document.getElementById('dep-montant').value)||0;
+  const desc  = document.getElementById('dep-desc').value||cat;
+  if(!mont){ toast('Entre un montant'); return; }
+  const {error} = await sb.from('depenses').insert({categorie:cat, montant:mont, description:desc});
+  if(error){ toast('Erreur: '+error.message); return; }
+  document.getElementById('dep-montant').value='';
+  document.getElementById('dep-desc').value='';
+  toast('✅ Dépense ajoutée');
+  await loadAll();
+}
+
+function render(){
+  const totalCA  = ventes.reduce((s,v)=>s+(v.ca||0),0);
+  const totalBN  = ventes.reduce((s,v)=>s+(v.benefice_net||0),0);
+  const marge    = totalCA>0?(totalBN/totalCA*100):0;
+  document.getElementById('kpi-ca').textContent    = fmt(totalCA);
+  document.getElementById('kpi-bn').textContent    = fmt(totalBN);
+  document.getElementById('kpi-bn').className = 'kpi-value '+(totalBN>=0?'green':'red');
+  document.getElementById('kpi-marge').textContent = marge.toFixed(1)+'%';
+  document.getElementById('kpi-count').textContent = fmtN(ventes.length);
+
+  const months = ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
+  const monthly = Array(12).fill(0);
+  ventes.forEach(v=>{ const m=new Date(v.created_at).getMonth(); monthly[m]+=(v.benefice_net||0); });
+  const maxBN = Math.max(...monthly.map(Math.abs),1);
+  document.getElementById('chart-bars').innerHTML = monthly.map((bn,i)=>{
+    const h = Math.max(3, Math.round((Math.abs(bn)/maxBN)*80));
+    const col = bn>=0?'#198754':'#dc3545';
+    return `<div class="bar-col"><div class="bar" style="height:${h}px;background:${col}"></div></div>`;
+  }).join('');
+  document.getElementById('chart-labels').innerHTML = months.map(m=>`<div style="flex:1;text-align:center;font-size:9px;color:var(--muted)">${m}</div>`).join('');
+
+  document.getElementById('dash-products').innerHTML = produits.map(p=>{
+    const pv = ventes.filter(v=>v.produit_id===p.id);
+    const pCA = pv.reduce((s,v)=>s+(v.ca||0),0);
+    const pBN = pv.reduce((s,v)=>s+(v.benefice_net||0),0);
+    const pm  = pCA>0?(pBN/pCA*100):0;
+    return `<div class="card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:8px">${p.name}</div>
+      <div class="card-row"><span class="card-row-label">CA</span><span class="card-row-value">${fmt(pCA)}</span></div>
+      <div class="card-row"><span class="card-row-label">Bénéfice</span><span class="card-row-value" style="color:${pBN>=0?'var(--success)':'var(--danger)'}">${fmt(pBN)}</span></div>
+      <div class="card-row"><span class="card-row-label">Marge</span><span class="card-row-value">${pm.toFixed(1)}%</span></div>
+      <div class="card-row"><span class="card-row-label">Stock</span><span class="card-row-value">${fmtN(p.stock)} unités</span></div>
+    </div>`;
+  }).join('');
+
+  const depCats = {};
+  depenses.forEach(d=>{ depCats[d.categorie]=(depCats[d.categorie]||0)+(d.montant||0); });
+  const depPubV = ventes.reduce((s,v)=>s+(v.pub||0),0);
+  const depLivV = ventes.reduce((s,v)=>s+(v.livraison||0),0);
+  const depEl = document.getElementById('dash-deps');
+  const allDeps = {...depCats};
+  allDeps['Publicité'] = (allDeps['Publicité']||0) + depPubV;
+  allDeps['Livraison'] = (allDeps['Livraison']||0) + depLivV;
+  depEl.innerHTML = Object.keys(allDeps).length
+    ? Object.entries(allDeps).map(([cat,tot])=>`<div class="card-row"><span class="card-row-label">${cat}</span><span class="card-row-value" style="color:var(--danger)">${fmt(tot)}</span></div>`).join('')
+    : '<div class="empty">Aucune dépense</div>';
+
+  const stockAlerts = document.getElementById('stock-alerts');
+  stockAlerts.innerHTML = produits.filter(p=>p.stock<=5).map(p=>`<div class="alert-box">⚠️ Stock faible : <strong>${p.name}</strong> — ${p.stock} unité(s)</div>`).join('');
+
+  document.getElementById('stock-list').innerHTML = produits.map(p=>{
+    const badge = p.stock<=0?`<span class="badge badge-danger">Rupture</span>`:p.stock<=5?`<span class="badge badge-warn">Faible</span>`:`<span class="badge badge-ok">OK</span>`;
+    return `<div class="product-card">
+      <div><div class="prod-name">${p.name}</div><div class="prod-price">Achat: ${fmt(p.prix_achat)} · Vente: ${fmt(p.prix_vente)}</div>${badge}</div>
+      <div><div class="prod-stock-num" style="color:${p.stock<=5?'var(--danger)':'var(--success)'}">${fmtN(p.stock)}</div><div class="prod-stock-label">unités</div></div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('ventes-recent').innerHTML = ventes.slice(0,6).map(v=>`
+    <div class="tx-row">
+      <div><div class="tx-name">${v.produit_name} × ${v.qty}</div><div class="tx-meta">${new Date(v.created_at).toLocaleDateString('fr-FR')} · Pub: ${fmt(v.pub)} · Liv: ${fmt(v.livraison)}</div></div>
+      <div style="text-align:right"><div class="tx-amount pos">+${fmt(v.ca)}</div><div style="font-size:11px;color:${(v.benefice_net||0)>=0?'var(--success)':'var(--danger)'}">${fmt(v.benefice_net)}</div></div>
+    </div>`).join('') || '<div class="empty">Aucune vente</div>';
+
+  const totalPub = (depCats['Publicité']||0) + depPubV;
+  const totalLiv = (depCats['Livraison']||0) + depLivV;
+  document.getElementById('dep-pub').textContent = fmt(totalPub);
+  document.getElementById('dep-liv').textContent = fmt(totalLiv);
+
+  document.getElementById('dep-list').innerHTML = depenses.map(d=>`
+    <div class="tx-row">
+      <div><div class="tx-name">${d.description}</div><div class="tx-meta">${d.categorie} · ${new Date(d.created_at).toLocaleDateString('fr-FR')}</div></div>
+      <div class="tx-amount neg">-${fmt(d.montant)}</div>
+    </div>`).join('') || '<div class="empty">Aucune dépense</div>';
+
+  const allTx = [
+    ...ventes.map(v=>({date:new Date(v.created_at),label:v.produit_name+' ×'+v.qty,sub:'Vente',amount:v.benefice_net,pos:(v.benefice_net||0)>=0})),
+    ...depenses.map(d=>({date:new Date(d.created_at),label:d.description,sub:d.categorie,amount:-d.montant,pos:false}))
+  ].sort((a,b)=>b.date-a.date);
+  document.getElementById('hist-list').innerHTML = allTx.map(t=>`
+    <div class="tx-row">
+      <div><div class="tx-name">${t.label}</div><div class="tx-meta">${t.sub} · ${t.date.toLocaleDateString('fr-FR')}</div></div>
+      <div class="tx-amount ${t.pos?'pos':'neg'}">${t.pos?'+':''}${fmt(t.amount)}</div>
+    </div>`).join('') || '<div class="empty">Aucune transaction</div>';
+}
+
+document.getElementById('top-date').textContent = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+loadAll();
+</script>
+</body>
+</html>
